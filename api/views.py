@@ -1,9 +1,12 @@
-import requests
-from django.conf import settings
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from api.models import ExchangeHistory
+from rest_framework import status
+
+from api.serializers import ConvertCurrencySerializer
+from api.repositories.exchange_repository import ExchangeRepository
+from api.utils.exchange_rate import get_exchange_rate
+
 
 
 class ConvertCurrencyView(APIView):
@@ -14,55 +17,40 @@ class ConvertCurrencyView(APIView):
 
     def post(self, request):
 
-        base = request.data.get("base")
-        target = request.data.get("target")
-        amount = request.data.get("amount")
+        # Validate request data using serializer
+        serializer = ConvertCurrencySerializer(data=request.data)
 
-        if not base or not target or not amount:
-            return Response({"error": "base, target and amount are required"}, status=400)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=400)
 
-        url = "https://api.freecurrencyapi.com/v1/latest"
+        data = serializer.validated_data
 
-        params = {
-            "apikey": settings.FREECURRENCYAPI_KEY,
-            "base_currency": base,
-            "currencies": target
-        }
+       from_currency = data["from_currency"]
+        to_currency = data["to_currency"]
+        amount = data["amount"]
 
-        response = requests.get(url, params=params)
+        rate = get_exchange_rate(from_currency, to_currency)
 
-        if response.status_code != 200:
-            return Response({"error": "Failed to fetch exchange rate"}, status=500)
+        converted_amount = amount * rate
 
-        data = response.json()
-
-        rate = data["data"].get(target)
-
-        if not rate:
-            return Response({"error": "Invalid currency"}, status=400)
-
-        converted_amount = float(amount) * float(rate)
-
-
-        # Save to database
-        ExchangeHistory.objects.create(
+        ExchangeRepository.create_exchange(
             user=request.user,
-            from_currency=base,
-            to_currency=target,
+            from_currency=from_currency,
+            to_currency=to_currency,
             original_amount=amount,
             converted_amount=converted_amount,
-            exchange_rate=float(rate)
+            rate=rate
         )
 
         return Response({
-            "base_currency": base,
-            "target_currency": target,
-            "amount": amount,
-            "exchange_rate": rate,
-            "converted_amount": converted_amount
-        })
+            "from_currency": from_currency,
+            "to_currency": to_currency,
+            "original_amount": amount,
+            "converted_amount": converted_amount,
+            "exchange_rate": rate
+        }, status=status.HTTP_200_OK)
 
-# api/views.py
+
 class ExchangeHistoryView(APIView):
     """
     Return conversion history for logged-in user
@@ -70,17 +58,9 @@ class ExchangeHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        history = ExchangeHistory.objects.filter(user=request.user).order_by('-created_at')
-        result = []
 
-        for record in history:
-            result.append({
-                "from_currency": record.from_currency,
-                "to_currency": record.to_currency,
-                "original_amount": float(record.original_amount),
-                "converted_amount": float(record.converted_amount),
-                "exchange_rate": float(record.exchange_rate),
-                "created_at": record.created_at
-            })
+        history = ExchangeRepository.get_user_history(request.user)
 
-        return Response(result)
+        serializer = ExchangeHistorySerializer(history, many=True)
+
+        return Response(serializer.data)

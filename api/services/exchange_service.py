@@ -5,8 +5,8 @@ from decimal import Decimal
 from django.conf import settings
 
 # We'll store the FCA API key in environment variables (later)
-FCA_API_KEY = "fca_live_ifBxNpqMcHL3cHrXAq5o9aiA4K3l5GhcoSDBsHXw"
-FCA_BASE_URL = "https://freecurrencyapi.net/api/v2/latest"
+FCA_API_KEY = settings.FREECURRENCYAPI_KEY
+FCA_BASE_URL = "https://api.freecurrencyapi.com/v1/latest"
 
 class ExchangeService:
     """
@@ -20,7 +20,8 @@ class ExchangeService:
         """
         params = {
             "apikey": FCA_API_KEY,
-            "base_currency": from_currency
+            "base_currency": from_currency,
+         "currencies": to_currency  
         }
         response = requests.get(FCA_BASE_URL, params=params)
         data = response.json()
