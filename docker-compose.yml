@@ -1,0 +1,38 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16
+    container_name: postgres_currency
+    restart: always
+    environment:
+      POSTGRES_DB: currency_converter_db
+      POSTGRES_USER: django_user
+      POSTGRES_PASSWORD: Pakistan
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  web:
+    build: .
+    container_name: django_currency
+    command: python manage.py runserver 0.0.0.0:8080
+    volumes:
+      - .:/code
+    ports:
+      - "8080:8080"
+    environment:
+      - DEBUG=1
+      - SECRET_KEY=django-insecure-default-key
+      - FREECURRENCYAPI_KEY=${FREECURRENCYAPI_KEY}
+      - DATABASE_NAME=currency_converter_db
+      - DATABASE_USER=django_user
+      - DATABASE_PASSWORD=Pakistan
+      - DATABASE_HOST=db
+      - DATABASE_PORT=5432
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:

@@ -69,17 +69,18 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # -----------------------------
 # Database
 # -----------------------------
+import os
+
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("DB_NAME"),
-        "USER": config("DB_USER"),
-        "PASSWORD": config("DB_PASSWORD"),
-        "HOST": config("DB_HOST", default="localhost"),
-        "PORT": config("DB_PORT", default="5432"),
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ.get("DATABASE_NAME", "currency_converter_db"),
+        'USER': os.environ.get("DATABASE_USER", "django_user"),
+        'PASSWORD': os.environ.get("DATABASE_PASSWORD", "Pakistan"),
+        'HOST': os.environ.get("DATABASE_HOST", "localhost"),
+        'PORT': os.environ.get("DATABASE_PORT", 5432),
     }
 }
-
 # -----------------------------
 # Password validation
 # -----------------------------
